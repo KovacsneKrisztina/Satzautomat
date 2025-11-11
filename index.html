@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Las Vegas Satzautomat</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --accent: #ffd166;
+      --subj: #e63946;
+      --pred: #60d394;
+      --obj: #90e0ef;
+      --ort: #9d4edd;
+      --zeit: #f8961e;
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      color: #fff;
+      background: linear-gradient(180deg, #071026 0%, #071a2e 60%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .machine {
+      width: 960px;
+      max-width: 96%;
+      background: rgba(0,0,0,0.4);
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 10px 40px rgba(2,6,23,0.7);
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-size: 22px;
+      margin: 0;
+      color: var(--accent);
+    }
+
+    button {
+      background: var(--accent);
+      border: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(255,209,102,0.12);
+      transition: transform 0.1s;
+    }
+    button:hover { transform: scale(1.05); }
+
+    .reels {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .reel {
+      width: 160px;
+      min-height: 180px;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      color: #fff;
+    }
+
+    .reel:nth-child(1) { background: var(--subj); }
+    .reel:nth-child(2) { background: var(--pred); }
+    .reel:nth-child(3) { background: var(--obj); }
+    .reel:nth-child(4) { background: var(--ort); }
+    .reel:nth-child(5) { background: var(--zeit); }
+
+    .label {
+      position: absolute;
+      top: 8px;
+      left: 12px;
+      font-size: 11px;
+      text-transform: uppercase;
+      opacity: 0.8;
+    }
+
+    .window {
+      height: 100px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.1);
+      margin-top: 22px;
+      overflow: hidden;
+    }
+
+    .word {
+      font-size: 20px;
+      font-weight: 700;
+      text-align: center;
+      padding: 6px 10px;
+    }
+
+    .plus {
+      margin-top: 12px;
+      background: rgba(255,255,255,0.2);
+      border: none;
+      padding: 8px 10px;
+      border-radius: 8px;
+      color: #fff;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .footer {
+      margin-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #ccc;
+    }
+
+    .spinning { animation: spinWords 450ms cubic-bezier(.16,.84,.44,1) forwards; }
+    @keyframes spinWords {
+      0% { transform: translateY(0); opacity: 1; }
+      50% { transform: translateY(-30px); opacity: 0.2; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="machine" role="application" aria-label="Las Vegas Satzautomat">
+    <header>
+      <h1>Las Vegas Satzautomat</h1>
+      <button id="spinBtn">Alles neu</button>
+    </header>
+
+    <main class="reels" id="reels">
+      <div class="reel" data-index="0">
+        <div class="label">Subjekt</div>
+        <div class="window"><div class="word" id="word-0">—</div></div>
+        <button class="plus" data-idx="0">+ Wechseln</button>
+      </div>
+
+      <div class="reel" data-index="1">
+        <div class="label">Prädikat</div>
+        <div class="window"><div class="word" id="word-1">—</div></div>
+        <button class="plus" data-idx="1">+ Wechseln</button>
+      </div>
+
+      <div class="reel" data-index="2">
+        <div class="label">Objekt</div>
+        <div class="window"><div class="word" id="word-2">—</div></div>
+        <button class="plus" data-idx="2">+ Wechseln</button>
+      </div>
+
+      <div class="reel" data-index="3">
+        <div class="label">Ort</div>
+        <div class="window"><div class="word" id="word-3">—</div></div>
+        <button class="plus" data-idx="3">+ Wechseln</button>
+      </div>
+
+      <div class="reel" data-index="4">
+        <div class="label">Zeit</div>
+        <div class="window"><div class="word" id="word-4">—</div></div>
+        <button class="plus" data-idx="4">+ Wechseln</button>
+      </div>
+    </main>
+
+    <div class="footer">
+      <div>Tipp: Mit dem + Knopf wechselst du nur dieses Feld.</div>
+      <button id="copyBtn">In Zwischenablage kopieren</button>
+    </div>
+  </div>
+
+  <script>
+    const lists = [
+      ["Der Junge","Das Mädchen","Der Lehrer","Die Katze","Das Auto","Der Hund","Die Ärztin","Der Vogel","Die Mannschaft","Das Kind"],
+      ["isst","liest","schreibt","sieht","hört","spielt","baut","kauft","fährt","lernt"],
+      ["einen Apfel","ein Buch","einen Brief","einen Film","Musik","einen Kuchen","ein Lied","eine Geschichte","ein Haus","einen Ball"],
+      ["in der Schule","im Park","zu Hause","im Büro","im Garten","im Kino","in der Stadt","am See","im Zug","auf dem Markt"],
+      ["morgens","am Nachmittag","abends","heute","gestern","oft","manchmal","jetzt","am Wochenende","im Sommer"]
+    ];
+
+    const current = [0,0,0,0,0];
+
+    function setWord(slot, text){
+      document.getElementById('word-'+slot).textContent = text;
+    }
+
+    function updateAll(){
+      for(let i=0;i<5;i++) setWord(i, lists[i][current[i]]);
+    }
+
+    function animateSlot(i){
+      const el = document.getElementById('word-'+i);
+      el.classList.remove('spinning');
+      void el.offsetWidth;
+      el.classList.add('spinning');
+      el.textContent = '...';
+    }
+
+    function randomizeAll(){
+      for(let i=0;i<5;i++){
+        current[i] = Math.floor(Math.random()*lists[i].length);
+        animateSlot(i);
+      }
+      setTimeout(updateAll, 220);
+    }
+
+    function randomizeField(i){
+      const prev = lists[i][current[i]];
+      let next = prev;
+      let attempts=0;
+      while(next === prev && attempts<12){
+        current[i] = Math.floor(Math.random()*lists[i].length);
+        next = lists[i][current[i]];
+        attempts++;
+      }
+      animateSlot(i);
+      setTimeout(()=> setWord(i, lists[i][current[i]]), 200);
+    }
+
+    document.addEventListener('DOMContentLoaded', ()=>{
+      document.querySelectorAll('.plus').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const idx = parseInt(btn.getAttribute('data-idx'));
+          randomizeField(idx);
+        });
+      });
+
+      document.getElementById('spinBtn').addEventListener('click', randomizeAll);
+
+      document.getElementById('copyBtn').addEventListener('click', async ()=>{
+        const text = current.map((ci,idx)=>lists[idx][ci]).join(' ') + '.';
+        try{
+          await navigator.clipboard.writeText(text);
+          document.getElementById('copyBtn').textContent = 'Kopiert!';
+          setTimeout(()=>document.getElementById('copyBtn').textContent='In Zwischenablage kopieren',900);
+        }catch(e){
+          alert('Zwischenablagezugriff nicht erlaubt.');
+        }
+      });
+
+      randomizeAll();
+    });
+  </script>
+</body>
+</html>
